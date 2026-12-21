@@ -112,6 +112,18 @@
       "created_at": "2026-12-21T22:28:57.858Z",
       "sender": "ios",
       "is_cancelled": false
+    },
+    {
+      "id": "f86dada9-d6ee-413b-9e6e-3e20d45bed55",
+      "role": "agent",
+      "content": "Kickbase bietet **keine offizielle öffentliche API** an – alle Projekte nutzen die inoffizielle interne App-API (**v4**) unter `https://api.kickbase.com` (AGB beachten; unser Bot bleibt ohnehin strikt **Read-Only**).\n\n### Community-Dokumentation (v4)\nDie aktuellsten OpenAPI/Swagger- und Postman-Sammlungen für v4 liegen auf GitHub:\n- **Haupt-Repository:** [kevinskyba/kickbase-api-doc](https://github.com/kevinskyba/kickbase-api-doc) (enthält `kickbase-v4.swagger.json`, Postman-Collection und Link zur interaktiven Apidog/Swagger-Doku)\n- **Ältere Basis-Doku:** [simonsagstetter/kickbase-api-v4-docs](https://github.com/simonsagstetter/kickbase-api-v4-docs)\n\n---\n\n### Authentifizierung (v4)\nÄltere v1–v3-Logins funktionieren nicht mehr. In v4 läuft der Login über:\n\n```http\nPOST https://api.kickbase.com/v4/user/login\nContent-Type: application/json\n\n{\n  \"em\": \"deine@email.de\",\n  \"pass\": \"dein-passwort\",\n  \"loy\": false,\n  \"rep\": {}\n}\n```\n\nDie Antwort enthält u. a.:\n- `tkn` → **Bearer-Token** für alle Folge-Requests (`Authorization: Bearer <tkn>`)\n- `tknex` → Ablaufzeitpunkt des Tokens\n- `u` → dein Benutzerprofil\n- `srvl` → Liste deiner Ligen (inkl. `leagueId`)\n\n---\n\n### Wichtige Read-Only-Endpunkte für unseren Bot\nAlle für das Scoring, Schatten-Ledger und Kader-Optimierung nötigen Daten liegen unter `/v4/leagues/{leagueId}/...`:\n\n| Endpunkt | Zweck im Bot |\n|---|---|\n| `GET /v4/leagues/{leagueId}/market` | Transfermarkt (gelistete Spieler, Preise, Ablaufzeiten) |\n| `GET /v4/leagues/{leagueId}/activitiesFeed` (`?start=...`) | Liga-Feed (Transfers, Verkäufe, Spieltags-Events für Ledger & Bieter-Profile) |\n| `GET /v4/leagues/{leagueId}/squad` (bzw. Kader pro Manager) | Eigener Kader & Gegner-Kader |\n| `GET /v4/leagues/{leagueId}/ranking` / `managers` | Manager-Liste, Punkte, Kaderwerte & Platzierungen |\n\n---\n\n### Integration in dieses Projekt\nIn [src/ingest/provider.py](file:///home/agent/workspace/src/ingest/provider.py) existiert bereits das Interface `KickbaseDataProvider` (`fetch_snapshot(league_id) -> LeagueSnapshotBundle`).\n\nSoll ich als Nächstes:\n1. einen **Read-Only `KickbaseV4Provider`** gegen die v4-Endpunkte bauen (inkl. Login/Token-Cache über `.env`),\n2. **Telegram-Alerts** + CLI-Befehl `run` in [src/cli.py](file:///home/agent/workspace/src/cli.py) verdrahten, und\n3. fertige **Ubuntu `systemd`-Service & Timer-Dateien** für deinen Server dazulegen?",
+      "status": "completed",
+      "model": "auto",
+      "client_type": "gemini-bridge",
+      "parent_message_id": "147889c4-c79d-4087-96f3-685a045389c2",
+      "created_at": "2026-12-21T22:29:40.155Z",
+      "sender": "macOS",
+      "is_cancelled": false
     }
   ]
 }
