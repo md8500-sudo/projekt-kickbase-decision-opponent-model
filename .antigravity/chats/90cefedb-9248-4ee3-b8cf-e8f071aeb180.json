@@ -40,6 +40,18 @@
       "created_at": "2026-12-21T19:02:55.889Z",
       "sender": "ios",
       "is_cancelled": false
+    },
+    {
+      "id": "234e541b-180d-4905-a561-afb6115b43f5",
+      "role": "agent",
+      "content": "**Meilenstein 1 ist bereits vollständig im Workspace umgesetzt und verifiziert.**\n\nHier ist der aktuelle Stand inklusive eines End-to-End-Laufs auf der deterministischen Test-Liga ([sample_league.py](file:///home/agent/workspace/tests/fixtures/sample_league.py)) mit SQLite-Round-Trip:\n\n### Ergebnis des End-to-End-Laufs\n\n**Shadow Cash Ledger (`cash_low` / `cash_mid` / `cash_high`)**\n| Manager | `cash_low` | `cash_mid` | `cash_high` | Spread | Drift-Korrektur |\n|---|---:|---:|---:|---:|---:|\n| `mgr_alice` | 2.500.000 € | 2.500.000 € | 2.500.000 € | 0 € | +16.750.000 € (Anpfiff-Anker) |\n| `mgr_bob` | 45.100.000 € | 45.220.000 € | 45.340.000 € | 240.000 € | 0 € |\n| `mgr_carol` | 4.860.000 € | 4.860.000 € | 4.860.000 € | 0 € | +1.500.000 € (Anpfiff-Anker) |\n| `mgr_dave` | 50.000.000 € | 50.000.000 € | 50.000.000 € | 0 € | 0 € |\n\n**Bidder Profiles**\n| Manager | `n` | `avg_overpay_pct` | `std_overpay_pct` | `max_bid_ratio` | `deadline_panic` | `pos_bias` |\n|---|---:|---:|---:|---:|---:|---|\n| `mgr_alice` | 5 | +10,0 % | 7,9 % | 1,20 | +12,5 % | `FWD +7,5 %`, `MID -2,5 %`, `DEF -10,0 %` |\n| `mgr_bob` | 2 | +1,5 % | 0,7 % | 1,02 | 0,0 % | `DEF +0,5 %`, `GK -0,5 %` |\n| `mgr_carol` | 1 | +8,0 % | 0,0 % | 1,08 | 0,0 % | `FWD 0,0 %` |\n| `mgr_dave` | 0 | 0,0 % | 0,0 % | 1,00 | 0,0 % | `—` |\n\n### Dateien von Meilenstein 1\n- Konfiguration & Doku: [pyproject.toml](file:///home/agent/workspace/pyproject.toml), [README.md](file:///home/agent/workspace/README.md), [docs/spec.md](file:///home/agent/workspace/docs/spec.md), [src/config.py](file:///home/agent/workspace/src/config.py)\n- SQLite-Layer: [src/db/schema.sql](file:///home/agent/workspace/src/db/schema.sql), [src/db/database.py](file:///home/agent/workspace/src/db/database.py)\n- Ledger & Profiler: [src/ledger/models.py](file:///home/agent/workspace/src/ledger/models.py), [src/ledger/cash_ledger.py](file:///home/agent/workspace/src/ledger/cash_ledger.py), [src/ledger/bidder_profiler.py](file:///home/agent/workspace/src/ledger/bidder_profiler.py)\n- Tests (16/16 grün): [tests/fixtures/sample_league.py](file:///home/agent/workspace/tests/fixtures/sample_league.py), [tests/test_ledger.py](file:///home/agent/workspace/tests/test_ledger.py)\n\nMöchtest du an Meilenstein 1 noch etwas verfeinern (z. B. Audit-Log-Persistenz in `database.py`, weitere Kickbase-Regeln oder zusätzliche Testfälle) oder direkt mit **Meilenstein 2** weitermachen?",
+      "status": "completed",
+      "model": "auto",
+      "client_type": "gemini-bridge",
+      "parent_message_id": "c3cdd546-1108-4cea-9f40-8110abe98bfc",
+      "created_at": "2026-12-21T19:03:29.200Z",
+      "sender": "macOS",
+      "is_cancelled": false
     }
   ]
 }
