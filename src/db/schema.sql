@@ -32,6 +32,12 @@ CREATE TABLE IF NOT EXISTS players (
     team_name TEXT NOT NULL,
     position TEXT NOT NULL CHECK (position IN ('GK', 'DEF', 'MID', 'FWD')),
     current_market_value INTEGER NOT NULL CHECK (current_market_value >= 0),
+    market_value_trend INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'FIT' CHECK (status IN ('FIT', 'QUESTIONABLE', 'INJURED', 'SUSPENDED')),
+    avg_points REAL NOT NULL DEFAULT 0.0,
+    last_5_points_json TEXT NOT NULL DEFAULT '[]',
+    starter_probability REAL NOT NULL DEFAULT 0.85 CHECK (starter_probability BETWEEN 0.0 AND 1.0),
+    fixture_difficulty REAL NOT NULL DEFAULT 3.0 CHECK (fixture_difficulty BETWEEN 1.0 AND 5.0),
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 
@@ -138,6 +144,37 @@ CREATE TABLE IF NOT EXISTS bidder_profiles (
     PRIMARY KEY (league_id, manager_id),
     FOREIGN KEY (league_id, manager_id) REFERENCES managers(league_id, manager_id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS player_scores (
+    player_id TEXT PRIMARY KEY,
+    expected_points REAL NOT NULL,
+    value_score REAL NOT NULL,
+    momentum_score REAL NOT NULL,
+    risk_penalty REAL NOT NULL,
+    total_score REAL NOT NULL,
+    fair_value_eur INTEGER NOT NULL CHECK (fair_value_eur >= 0),
+    recommendation TEXT NOT NULL CHECK (recommendation IN ('STRONG_BUY', 'BUY', 'HOLD', 'AVOID')),
+    scored_at TEXT,
+    FOREIGN KEY (player_id) REFERENCES players(player_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS alert_log (
+    alert_id TEXT PRIMARY KEY,
+    league_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    severity TEXT NOT NULL CHECK (severity IN ('INFO', 'OPPORTUNITY', 'URGENT')),
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    player_id TEXT,
+    manager_id TEXT,
+    recommended_bid INTEGER,
+    dedup_key TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (league_id) REFERENCES leagues(league_id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_alert_log_league_dedup
+    ON alert_log (league_id, dedup_key, created_at);
 
 CREATE INDEX IF NOT EXISTS idx_transfer_events_league_time
     ON transfer_events (league_id, occurred_at);
