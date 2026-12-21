@@ -3,16 +3,23 @@
 from __future__ import annotations
 
 import argparse
+import json
+import signal
+import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from src.alerts.notifier import ConsoleNotifier, format_digest_markdown
 from src.config import LeagueConfig
-from src.db.database import init_db
+from src.db.database import init_db, load_recent_alerts
 from src.ingest.models import MarketListing, PlayerInfo, PlayerStatus
 from src.ingest.provider import JsonSnapshotProvider, LeagueSnapshotBundle
 from src.ledger.models import MatchdayReward, Position, TransferEvent, TransferType
 from src.pipeline import DecisionBotPipeline, ManagerSeed, PipelineReport
+from src.settings import RuntimeSettings
+from src.web.serializer import build_dashboard_payload
+from src.web.server import BotController, create_web_server
 
 
 def _build_demo_scenario() -> tuple[LeagueConfig, list[ManagerSeed], LeagueSnapshotBundle]:
@@ -162,7 +169,126 @@ def main(argv: Sequence[str] | None = None) -> int:
     analyze_parser.add_argument("--self-id", required=True, help="Your manager_id in the league")
     analyze_parser.add_argument("--db", default=":memory:", help="SQLite DB path")
 
+    serve_parser = subparsers.add_parser(
+        "serve",
+        help="Start the web dashboard UI, REST API, and 15-minute background alert scheduler.",
+    )
+    serve_parser.add_argument("--host", default="0.0.0.0", help="Bind address (default: 0.0.0.0)")
+    serve_parser.add_argument("--port", type=int, default=8080, help="HTTP port (default: 8080)")
+    serve_parser.add_argument("--db", default="data/kickbase.db", help="SQLite DB path")
+    serve_parser.add_argument(
+        "--settings",
+        default="data/settings.json",
+        help="Runtime settings JSON path (default: data/settings.json)",
+    )
+    serve_parser.add_argument(
+        "--interval",
+        type=int,
+        default=None,
+        help="Override polling interval in minutes (default: 15)",
+    )
+
+    run_once_parser = subparsers.add_parser(
+        "run-once",
+        help="Run a single configured analysis cycle (with optional Telegram alerts).",
+    )
+    run_once_parser.add_argument("--db", default="data/kickbase.db", help="SQLite DB path")
+    run_once_parser.add_argument("--settings", default="data/settings.json", help="Settings JSON path")
+    run_once_parser.add_argument(
+        "--no-alerts",
+        action="store_true",
+        help="Skip sending external Telegram alerts during this run",
+    )
+
+    export_parser = subparsers.add_parser(
+        "export-demo-json",
+        help="Export the demo dashboard JSON snapshot for static preview.",
+    )
+    export_parser.add_argument("--out", default="web/demo-data.json", help="Output JSON path")
+
     args = parser.parse_args(argv)
+
+    if args.command == "serve":
+        settings = RuntimeSettings.load(args.settings)
+        if args.interval is not None:
+            settings.poll_interval_minutes = args.interval
+            settings.validate()
+        controller = BotController(
+            db_path=args.db,
+            settings_path=args.settings,
+            settings=settings,
+        )
+        controller.start_scheduler()
+        server = create_web_server(controller, host=args.host, port=args.port)
+
+        def _shutdown_handler(_signum: int, _frame: object) -> None:
+            controller.stop_scheduler()
+            server.shutdown()
+
+        signal.signal(signal.SIGTERM, _shutdown_handler)
+        print(
+            f"Kickbase Decision Bot Dashboard läuft auf http://{args.host}:{args.port} "
+            f"(Modus: {settings.mode}, Intervall: {settings.poll_interval_minutes} Min)",
+            flush=True,
+        )
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            controller.stop_scheduler()
+            server.server_close()
+        return 0
+
+    if args.command == "run-once":
+        controller = BotController(db_path=args.db, settings_path=args.settings)
+        payload = controller.run_once(send_alerts=not args.no_alerts)
+        meta = payload.get("meta", {})
+        if meta.get("last_error"):
+            print(f"Fehler: {meta['last_error']}", file=sys.stderr)
+            return 1
+        print(
+            f"OK | Liga: {payload['league']['league_name']} | "
+            f"Kaufziele: {payload['kpis']['buy_targets_count']} | "
+            f"Alerts: {payload['kpis']['alerts_count']} "
+            f"(versendet: {meta.get('dispatched_last_run', 0)})"
+        )
+        return 0
+
+    if args.command == "export-demo-json":
+        config, managers, bundle = _build_demo_scenario()
+        conn = init_db(":memory:")
+        try:
+            pipeline = DecisionBotPipeline(config, conn)
+            report = pipeline.run_bundle(
+                bundle=bundle,
+                managers=managers,
+                self_manager_id="mgr_me",
+                notifier=ConsoleNotifier(sink=lambda _: None),
+            )
+            alerts = load_recent_alerts(conn, config.league_id, limit=100)
+        finally:
+            conn.close()
+        payload = build_dashboard_payload(
+            report=report,
+            bundle=bundle,
+            config=config,
+            alert_history=alerts,
+            mode="demo",
+            poll_interval_minutes=15,
+            last_run_at=bundle.captured_at,
+            next_run_at=bundle.captured_at + timedelta(minutes=15),
+            run_count=1,
+            last_error=None,
+            telegram_enabled=False,
+            telegram_dry_run=False,
+            is_live_server=False,
+        )
+        out_path = Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        print(f"Demo dashboard JSON written to {out_path}")
+        return 0
 
     if args.command == "demo":
         config, managers, bundle = _build_demo_scenario()
