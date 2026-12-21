@@ -116,7 +116,7 @@ def build_dashboard_payload(
         if player is None:
             continue
         hours_left = (
-            listing.hours_until_expiry(bundle.captured_at)
+            listing.hours_to_expiry(bundle.captured_at)
             if listing is not None
             else None
         )

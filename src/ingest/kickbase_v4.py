@@ -15,12 +15,14 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from src.ingest.models import MarketListing, PlayerInfo, PlayerStatus
 from src.ingest.provider import LeagueSnapshotBundle
 from src.ledger.models import MatchdayReward, Position, TransferEvent, TransferType
-from src.pipeline import ManagerSeed
+
+if TYPE_CHECKING:
+    from src.pipeline import ManagerSeed
 
 DEFAULT_KICKBASE_BASE_URL = "https://api.kickbase.com"
 
@@ -291,6 +293,8 @@ class KickbaseV4Provider:
         default_starting_budget: int = 50_000_000,
     ) -> tuple[LeagueSnapshotBundle, list[ManagerSeed], str]:
         """Fetch snapshot bundle, inferred manager seeds, and authenticated ``self_manager_id``."""
+        from src.pipeline import ManagerSeed
+
         session = self.login()
         now = datetime.now(tz=UTC)
         lid = urllib.parse.quote(league_id, safe="")
@@ -499,6 +503,8 @@ class KickbaseV4Provider:
         default_starting_budget: int,
         now: datetime,
     ) -> tuple[list[TransferEvent], list[MatchdayReward]]:
+        from src.pipeline import ManagerSeed
+
         transfers: list[TransferEvent] = []
         rewards: list[MatchdayReward] = []
         seen_transfer_ids: set[str] = set()
