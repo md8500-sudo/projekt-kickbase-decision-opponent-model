@@ -21,7 +21,12 @@ Der Bot führt **keine automatischen Trades** aus, sondern kombiniert Markt-Snap
   - `ConsoleNotifier`, Markdown-Digest und `TelegramNotifier` (inkl. `dry_run`-Modus)
 - **Meilenstein 5 — End-to-End-Pipeline & CLI** (`src/pipeline.py`, `src/cli.py`):
   - `DecisionBotPipeline` orchestriert alle Module inkl. SQLite-Persistenz und Alert-Deduplizierung
-  - CLI für Demo-Lauf (`python3 -m src.cli demo`) und JSON-Snapshot-Analyse (`python3 -m src.cli analyze`)
+  - CLI für Demo-Lauf (`python3 -m src.cli demo`), Snapshot-Analyse (`analyze`), Einzel-Lauf (`run-once`) und Server-Modus (`serve`)
+- **Meilenstein 6 — Kickbase API v4 (Read-Only), Web-Dashboard & Ubuntu-Deployment** (`src/ingest/kickbase_v4.py`, `src/settings.py`, `src/web/`, `index.html`, `web/`, `deploy/`):
+  - Read-Only-Client für die inoffizielle Kickbase API v4 (Login + `GET` auf Markt, Kader, Budget, Ranking & Activity-Feed)
+  - Modernes Web-Dashboard (Übersicht, Transfermarkt inkl. interaktivem Gebots-Check, Spielfeld-Aufstellung, Gegner-Schatten-Ledger, Alert-Historie & Einstellungs-UI)
+  - Integrierter 15-Minuten-Background-Scheduler + Telegram-Alerts + optionaler Basic-Auth-Schutz
+  - One-Command Ubuntu-Installer (`deploy/install.sh`) mit `systemd`-Service
 
 ## Projektstruktur
 
@@ -68,23 +73,32 @@ Der Bot führt **keine automatischen Trades** aus, sondern kombiniert Markt-Snap
 └── README.md
 ```
 
-## Ausführung & Tests
+## Ausführung & Server-Deployment
 
 Das gesamte Projekt läuft ausschließlich mit der **Python-3.11-Standardbibliothek** (keine Pflicht-Drittpakete zur Laufzeit):
 
 ```bash
-# End-to-End Demo-Szenario ausführen
+# Web-Dashboard + 15-Minuten-Scheduler lokal starten (Port 8080)
+python3 -m src.cli serve --host 0.0.0.0 --port 8080
+
+# End-to-End Demo-Szenario auf der Konsole ausführen
 python3 -m src.cli demo
+
+# Einmaligen konfigurierten Lauf (inkl. Telegram-Alerts) ausführen
+python3 -m src.cli run-once
 
 # Eigenen JSON-Snapshot analysieren
 python3 -m src.cli analyze --config league.json --snapshot snapshot.json --self-id mgr_me --db data/kickbase.db
-
-# Optional: Dev-Tools (pytest, mypy, ruff) installieren und prüfen
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
-pytest
-mypy
 ```
+
+### Ubuntu-Server (24.04 / 26.04 LTS) Installation
+
+```bash
+git clone <dein-repo> /opt/kickbase-bot
+cd /opt/kickbase-bot
+sudo bash deploy/install.sh
+```
+
+Das Skript richtet einen eigenen System-User (`kickbase`), ein generiertes Dashboard-Passwort in `/opt/kickbase-bot/.env` sowie den `systemd`-Service `kickbase-bot.service` auf Port `8080` ein. Kickbase-Zugangsdaten und Telegram-Bot-Token können direkt im Web-Dashboard unter **Einstellungen** eingetragen und getestet werden.
 
 Weitere fachliche Details stehen in [docs/spec.md](docs/spec.md).

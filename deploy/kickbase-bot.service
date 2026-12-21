@@ -1,0 +1,21 @@
+[Unit]
+Description=Kickbase Decision & Opponent-Modeling Bot (Web UI & 15-Min Scheduler)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kickbase
+Group=kickbase
+WorkingDirectory=/opt/kickbase-bot
+EnvironmentFile=-/opt/kickbase-bot/.env
+ExecStart=/usr/bin/python3 -m src.cli serve --host 0.0.0.0 --port 8080 --db /opt/kickbase-bot/data/kickbase.db --settings /opt/kickbase-bot/data/settings.json
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/kickbase-bot/data
+
+[Install]
+WantedBy=multi-user.target

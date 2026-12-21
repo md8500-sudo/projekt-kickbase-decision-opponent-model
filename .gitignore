@@ -12,3 +12,6 @@ DerivedData/
 .cache/
 .DS_Store
 *.log
+.env
+data/
+*.db
