@@ -88,6 +88,18 @@
       "created_at": "2026-12-21T22:12:32.778Z",
       "sender": "ios",
       "is_cancelled": false
+    },
+    {
+      "id": "5593f5e0-2d22-48aa-92e3-34e4cbd311fa",
+      "role": "agent",
+      "content": "Das Projekt braucht zur Laufzeit **nur Python ≥ 3.11** (keine externen Pakete – reine Standardbibliothek), was auf Ubuntu 26.04.1 LTS direkt dabei ist.\n\n### 1. Code auf GitHub bringen\nDas Projekt hat aktuell noch kein GitHub-Repository. **Tippe oben im Chat auf das GitHub-Symbol**, um ein (am besten privates) Repository zu verbinden – der komplette Verlauf wird dabei automatisch übertragen.\n\n### 2. Server vorbereiten (`MD-Server`)\nLaut deiner Login-Meldung stehen 16 Updates und ein Neustart an. Einmal sauber aktualisieren und einen eigenen Benutzer anlegen (damit der Bot nicht als `root` läuft):\n\n```bash\napt update && apt upgrade -y\napt install -y git python3 python3-venv\nreboot\n```\n\nNach dem Neustart wieder einloggen und einen Service-User + Verzeichnis anlegen:\n\n```bash\nuseradd -m -s /bin/bash kickbase\nmkdir -p /opt/kickbase-bot/data\nchown -R kickbase:kickbase /opt/kickbase-bot\n```\n\n### 3. Projekt klonen & testen\nWechsle zum User `kickbase` und klone dein verbundenes GitHub-Repository (bei einem privaten Repo am besten per SSH-Deploy-Key oder Personal Access Token):\n\n```bash\nsu - kickbase\ngit clone <dein-github-repo> /opt/kickbase-bot\ncd /opt/kickbase-bot\n\n# Schneller Funktionstest (Demo-Szenario)\npython3 -m src.cli demo\n```\n\nWenn du auch die Test-Suite ausführen willst:\n```bash\npython3 -m venv .venv\nsource .venv/bin/activate\npip install -e \".[dev]\"\npytest\n```\n\n### 4. Mit eigenen Daten ausführen\nÜber [src/cli.py](file:///home/agent/workspace/src/cli.py) kannst du lokale Snapshots gegen eine persistente SQLite-Datenbank analysieren:\n\n```bash\npython3 -m src.cli analyze \\\n  --config /opt/kickbase-bot/data/league.json \\\n  --snapshot /opt/kickbase-bot/data/snapshot.json \\\n  --self-id <DEINE_MANAGER_ID> \\\n  --db /opt/kickbase-bot/data/kickbase.db\n```\n\n---\n\n### Was für den echten Dauerbetrieb auf dem Server noch fehlt\nAktuell ist der Bot eine reine Einmal-CLI für lokale JSON-Dateien:\n- **Telegram-Benachrichtigungen** ([notifier.py](file:///home/agent/workspace/src/alerts/notifier.py)) und **HTTP-Snapshot-Abruf** ([provider.py](file:///home/agent/workspace/src/ingest/provider.py)) sind zwar programmiert, aber noch nicht in [src/cli.py](file:///home/agent/workspace/src/cli.py) verdrahtet.\n- Es gibt noch keinen **automatischen Zeitplan** (`systemd`-Service + Timer, z. B. alle 15 Minuten) und keine `.env`-Konfiguration.\n- Für echte Live-Daten braucht der Bot noch eine Datenquelle (entweder eigene JSON-Snapshots, einen HTTP-Endpoint oder eine Read-Only-Kickbase-Anbindung).\n\nSoll ich dir direkt ein **Deployment-Paket** ins Repo bauen (z. B. CLI mit Telegram + `.env`-Support, Beispiel-`league.json` und fertige `systemd`-Service/Timer-Dateien für Ubuntu)? Sag kurz Bescheid, wie du die Daten einspeisen und Alerts erhalten willst (z. B. Telegram).",
+      "status": "completed",
+      "model": "auto",
+      "client_type": "gemini-bridge",
+      "parent_message_id": "bf70186b-f5bb-4dd5-a452-765c56084f01",
+      "created_at": "2026-12-21T22:13:13.997Z",
+      "sender": "macOS",
+      "is_cancelled": false
     }
   ]
 }
