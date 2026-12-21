@@ -4,5 +4,18 @@
   "createdAt": "2026-12-21T18:57:12.021Z",
   "filename": "90cefedb-9248-4ee3-b8cf-e8f071aeb180.json",
   "geminiStarted": false,
-  "messages": []
+  "messages": [
+    {
+      "id": "26409c34-ccce-43ac-8689-2244b99e988d",
+      "role": "user",
+      "content": "# Projekt: Kickbase Decision & Opponent-Modeling Bot (Meilenstein 1)\n\n## Kontext & Ziel\nWir bauen einen Python-basierten Decision- & Alert-Bot für das Bundesliga-Managerspiel Kickbase.\nDer Bot soll keine Trades automatisch ausführen, sondern Markt-Snapshots, Spieler-Scoring, ein Schatten-Kontostands-Ledger für alle Liga-Gegner (`cash_low`, `cash_mid`, `cash_high`) sowie Bieter-Profile (`avg_overpay_pct`, Positionsbedarf, Deadline-Panik) verwalten.\n\nIn diesem ersten Schritt konzentrieren wir uns **ausschließlich** auf:\n1. Die saubere Repository-Struktur\n2. Das relationale Datenbank-Schema (SQLite)\n3. Die Kernlogik & Unit-Tests für das **Gegner-Ledger (`src/ledger/`)**\n\nBitte noch KEINE Live-API-Clients, kein Web-Scraping, keinen Telegram-Bot und keine ILP-Optimierung implementieren.\n\n---\n\n## Technischer Stack & Standards\n- Python 3.11+\n- Typannotationen überall (`mypy`-freundlich) & `dataclasses` / `pydantic` für Datenmodelle\n- `sqlite3` (Standardbibliothek) mit sauberer Schema-Initialisierung\n- `pytest` für Unit-Tests\n- Konfigurierbare Liga-Parameter (Startbudget, Prämienfaktor, Kickbase-Verkaufs-Varianz) über eine Config-Datei oder `LeagueConfig`-Dataclass\n\n---\n\n## Gewünschte Repo-Struktur\nLege folgende Struktur an:\n```text\nkickbase-bot/\n├── docs/\n│   └── spec.md                 # Kurze Übersicht zu Annahmen & Ledger-Logik\n├── src/\n│   ├── __init__.py\n│   ├── config.py               # LeagueConfig (Startbudget, Prämien, Toleranzen)\n│   ├── db/\n│   │   ├── __init__.py\n│   │   ├── schema.sql          # SQLite-Schema\n│   │   └── database.py         # Verbindungs-Helper & Init-Funktion\n│   ├── ledger/\n│   │   ├── __init__.py\n│   │   ├── models.py           # ManagerState, TransferEvent, MatchdayReward, BidderProfile\n│   │   ├── cash_ledger.py      # Fortschreibung von cash_low / cash_mid / cash_high + Drift-Korrektur\n│   │   └── bidder_profiler.py  # Berechnung von avg_overpay_pct, std, max_bid_ratio, pos_bias\n│   ├── ingest/                 # Platzhalter (__init__.py)\n│   ├── optimizer/              # Platzhalter (__init__.py)\n│   └── alerts/                 # Platzhalter (__init__.py)\n├── tests/\n│   ├── __init__.py\n│   ├── fixtures/\n│   │   └── sample_league.py    # Deterministische Test-Daten (Transfers, Spieltagsprämien)\n│   └── test_ledger.py          # Umfassende Unit-Tests für Cash-Ledger & Profiler\n├── pyproject.toml\n└── README.md",
+      "status": "pending",
+      "model": "gemini-helium-high",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-21T18:57:49.270Z",
+      "sender": "ios",
+      "is_cancelled": false
+    }
+  ]
 }
