@@ -707,3 +707,54 @@ def load_alert_dedup_keys(
             (league_id,),
         ).fetchall()
     return {str(row["dedup_key"]) for row in rows}
+
+
+def load_recent_alerts(
+    conn: sqlite3.Connection,
+    league_id: str | None = None,
+    *,
+    limit: int = 100,
+) -> list[dict[str, object]]:
+    """Load persisted alert history ordered newest-first for the web dashboard."""
+    if league_id is not None:
+        rows = conn.execute(
+            """
+            SELECT alert_id, league_id, kind, severity, title, body,
+                   player_id, manager_id, recommended_bid, dedup_key, created_at
+            FROM alert_log
+            WHERE league_id = ?
+            ORDER BY created_at DESC
+            LIMIT ?
+            """,
+            (league_id, limit),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            """
+            SELECT alert_id, league_id, kind, severity, title, body,
+                   player_id, manager_id, recommended_bid, dedup_key, created_at
+            FROM alert_log
+            ORDER BY created_at DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+    return [
+        {
+            "alert_id": str(row["alert_id"]),
+            "league_id": str(row["league_id"]),
+            "kind": str(row["kind"]),
+            "severity": str(row["severity"]),
+            "title": str(row["title"]),
+            "body": str(row["body"]),
+            "player_id": str(row["player_id"]) if row["player_id"] is not None else None,
+            "manager_id": str(row["manager_id"]) if row["manager_id"] is not None else None,
+            "recommended_bid": (
+                int(row["recommended_bid"]) if row["recommended_bid"] is not None else None
+            ),
+            "dedup_key": str(row["dedup_key"]),
+            "created_at": str(row["created_at"]),
+        }
+        for row in rows
+    ]
