@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kickbase Decision &amp; Opponent-Modeling Bot</title>
+    <link rel="stylesheet" href="./web/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">KB</div>
+          <div>
+            <div class="brand-title">Kickbase Bot</div>
+            <div class="brand-sub">Decision &amp; Rivals</div>
+          </div>
+        </div>
+
+        <nav class="nav" aria-label="Hauptnavigation">
+          <button class="nav-item active" data-tab="overview">
+            <span class="nav-icon">◈</span>
+            <span>Übersicht</span>
+          </button>
+          <button class="nav-item" data-tab="market">
+            <span class="nav-icon">⚡</span>
+            <span>Transfermarkt</span>
+            <span class="nav-badge" id="nav-market-count">0</span>
+          </button>
+          <button class="nav-item" data-tab="squad">
+            <span class="nav-icon">⬡</span>
+            <span>Kader &amp; Elf</span>
+          </button>
+          <button class="nav-item" data-tab="rivals">
+            <span class="nav-icon">◎</span>
+            <span>Gegner-Ledger</span>
+          </button>
+          <button class="nav-item" data-tab="alerts">
+            <span class="nav-icon">▲</span>
+            <span>Alerts</span>
+            <span class="nav-badge badge-urgent" id="nav-alerts-count">0</span>
+          </button>
+          <button class="nav-item" data-tab="settings">
+            <span class="nav-icon">⚙</span>
+            <span>Einstellungen</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="status-card">
+            <div class="status-row">
+              <span class="status-label">Modus</span>
+              <span class="pill pill-mode" id="sidebar-mode">DEMO</span>
+            </div>
+            <div class="status-row">
+              <span class="status-label">Intervall</span>
+              <span class="mono" id="sidebar-interval">15 Min</span>
+            </div>
+            <div class="status-row">
+              <span class="status-label">Telegram</span>
+              <span class="pill" id="sidebar-telegram">Aus</span>
+            </div>
+            <div class="status-row">
+              <span class="status-label">Nächster Lauf</span>
+              <span class="mono" id="sidebar-countdown">--:--</span>
+            </div>
+          </div>
+          <div class="readonly-note">Read-Only · Keine Auto-Trades</div>
+        </div>
+      </aside>
+
+      <div class="main-wrap">
+        <header class="topbar">
+          <div class="topbar-left">
+            <h1 class="league-title" id="league-name">Kickbase Decision Bot</h1>
+            <div class="topbar-meta">
+              <span id="meta-last-run">Letzter Lauf: —</span>
+              <span class="dot">•</span>
+              <span id="meta-next-run">Nächster Check: —</span>
+            </div>
+          </div>
+          <div class="topbar-actions">
+            <button class="btn btn-secondary" id="btn-test-telegram-top" title="Telegram-Test senden">
+              Telegram testen
+            </button>
+            <button class="btn btn-primary" id="btn-run-now">
+              <span class="btn-spinner" id="run-spinner" hidden></span>
+              <span>Jetzt aktualisieren</span>
+            </button>
+          </div>
+        </header>
+
+        <div id="preview-banner" class="banner banner-info" hidden>
+          <div>
+            <strong>Interaktive Demo-Vorschau:</strong> Du siehst echte Berechnungen aus der
+            Bot-Engine. Auf deinem Ubuntu-Server verbindet sich dieselbe Oberfläche live mit der
+            <strong>Kickbase API v4</strong>, prüft alle <strong>15 Minuten</strong> und verschickt
+            <strong>Telegram-Alerts</strong>.
+          </div>
+        </div>
+
+        <div id="error-banner" class="banner banner-error" hidden></div>
+
+        <main class="content">
+          <!-- TAB: OVERVIEW -->
+          <section class="tab-panel active" id="tab-overview">
+            <div class="kpi-grid" id="kpi-grid"></div>
+
+            <div class="split-grid">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h2>Aktuelle Alerts</h2>
+                    <p class="muted">Deduplizierte Markt- &amp; Kader-Signale</p>
+                  </div>
+                  <button class="link-btn" data-jump="alerts">Alle Alerts →</button>
+                </div>
+                <div id="overview-alerts" class="stack-list"></div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h2>Top Kaufziele am Markt</h2>
+                    <p class="muted">inkl. Gegner-Gebotssimulation</p>
+                  </div>
+                  <button class="link-btn" data-jump="market">Zum Markt →</button>
+                </div>
+                <div id="overview-market" class="stack-list"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Empfohlener Transferplan</h2>
+                  <p class="muted">Optimaler Formations- &amp; Budget-Abgleich vor Anpfiff</p>
+                </div>
+                <button class="link-btn" data-jump="squad">Spielfeld öffnen →</button>
+              </div>
+              <div id="overview-plan"></div>
+            </div>
+          </section>
+
+          <!-- TAB: MARKET -->
+          <section class="tab-panel" id="tab-market">
+            <div class="toolbar card">
+              <div class="filter-group" id="market-pos-filters">
+                <button class="chip active" data-pos="ALL">Alle</button>
+                <button class="chip" data-pos="GK">TW</button>
+                <button class="chip" data-pos="DEF">ABW</button>
+                <button class="chip" data-pos="MID">MF</button>
+                <button class="chip" data-pos="FWD">ST</button>
+              </div>
+              <div class="filter-group">
+                <select id="market-rec-filter" class="input input-sm">
+                  <option value="ALL">Alle Empfehlungen</option>
+                  <option value="BID">Nur Gebot empfohlen (BID)</option>
+                  <option value="STRONG_BUY">Nur STRONG_BUY</option>
+                  <option value="BUY">Nur BUY</option>
+                  <option value="AVOID">Nur AVOID</option>
+                </select>
+                <input
+                  type="search"
+                  id="market-search"
+                  class="input input-sm"
+                  placeholder="Spieler oder Verein suchen…"
+                />
+              </div>
+            </div>
+
+            <div id="market-list" class="market-grid"></div>
+          </section>
+
+          <!-- TAB: SQUAD & LINEUP -->
+          <section class="tab-panel" id="tab-squad">
+            <div class="squad-layout">
+              <div class="card pitch-card">
+                <div class="card-header">
+                  <div>
+                    <h2>Optimale Startelf (<span id="pitch-formation">—</span>)</h2>
+                    <p class="muted" id="pitch-subtitle">Berechnet für maximale erwartete Spieltagspunkte</p>
+                  </div>
+                  <div class="pill pill-emerald" id="pitch-xpts">0.0 xPts</div>
+                </div>
+                <div class="pitch" id="pitch-board"></div>
+                <div class="bench-wrap">
+                  <div class="bench-title">Bank / Reserve nach Transfers</div>
+                  <div class="bench-list" id="bench-list"></div>
+                </div>
+              </div>
+
+              <div class="squad-side">
+                <div class="card">
+                  <div class="card-header">
+                    <div>
+                      <h2>Kauf- &amp; Verkaufsplan</h2>
+                      <p class="muted">Keine automatische Ausführung</p>
+                    </div>
+                    <span class="pill" id="plan-compliance-pill">—</span>
+                  </div>
+                  <div id="squad-transfer-plan"></div>
+                </div>
+
+                <div class="card">
+                  <div class="card-header">
+                    <div>
+                      <h2>Aktueller Kader</h2>
+                      <p class="muted">Bewertet nach Form, Trend &amp; Startelf-Chance</p>
+                    </div>
+                  </div>
+                  <div class="table-wrap">
+                    <table class="data-table" id="own-squad-table"></table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB: RIVALS & SHADOW LEDGER -->
+          <section class="tab-panel" id="tab-rivals">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Schatten-Kontostände &amp; Kaufkraft</h2>
+                  <p class="muted">
+                    Intervallschätzung (<code>cash_low</code> – <code>cash_mid</code> – <code>cash_high</code>)
+                    inkl. Dispo-Rahmen
+                  </p>
+                </div>
+              </div>
+              <div id="rivals-ledger-list" class="rivals-grid"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Bieter-Profile der Liga</h2>
+                  <p class="muted">Abgeleitet aus beobachteten Transfers und Overpay-Verhalten</p>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table" id="rivals-profile-table"></table>
+              </div>
+            </div>
+          </section>
+
+          <!-- TAB: ALERTS -->
+          <section class="tab-panel" id="tab-alerts">
+            <div class="toolbar card">
+              <div class="filter-group" id="alert-severity-filters">
+                <button class="chip active" data-sev="ALL">Alle</button>
+                <button class="chip" data-sev="URGENT">Urgent</button>
+                <button class="chip" data-sev="OPPORTUNITY">Opportunity</button>
+                <button class="chip" data-sev="INFO">Info</button>
+              </div>
+              <div class="filter-group">
+                <button class="btn btn-secondary btn-sm" id="btn-test-telegram-alerts">
+                  Test-Alert an Telegram senden
+                </button>
+              </div>
+            </div>
+            <div id="alerts-full-list" class="stack-list"></div>
+          </section>
+
+          <!-- TAB: SETTINGS -->
+          <section class="tab-panel" id="tab-settings">
+            <form id="settings-form" class="settings-grid">
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h2>Datenquelle &amp; Intervall</h2>
+                    <p class="muted">Automatischer Read-Only-Abruf auf deinem Server</p>
+                  </div>
+                </div>
+
+                <div class="form-grid">
+                  <label class="field">
+                    <span>Betriebsmodus</span>
+                    <select name="mode" id="set-mode" class="input">
+                      <option value="demo">Demo-Modus (Beispieldaten)</option>
+                      <option value="kickbase_v4">Kickbase API v4 (Live, Read-Only)</option>
+                      <option value="json_snapshot">Lokale JSON-Snapshot-Datei</option>
+                      <option value="http_snapshot">Eigener HTTP-Snapshot-Endpoint</option>
+                    </select>
+                  </label>
+
+                  <label class="field">
+                    <span>Prüf-Intervall (Minuten)</span>
+                    <input
+                      type="number"
+                      name="poll_interval_minutes"
+                      id="set-interval"
+                      min="1"
+                      max="1440"
+                      value="15"
+                      class="input"
+                    />
+                  </label>
+                </div>
+
+                <div class="divider"></div>
+                <h3 class="subhead">Kickbase API v4 (Read-Only)</h3>
+
+                <div class="form-grid">
+                  <label class="field">
+                    <span>Kickbase E-Mail</span>
+                    <input
+                      type="email"
+                      name="kickbase_email"
+                      id="set-kb-email"
+                      class="input"
+                      placeholder="name@beispiel.de"
+                    />
+                  </label>
+
+                  <label class="field">
+                    <span>Kickbase Passwort</span>
+                    <input
+                      type="password"
+                      name="kickbase_password"
+                      id="set-kb-password"
+                      class="input"
+                      placeholder="Leer lassen, um bestehendes zu behalten"
+                    />
+                    <small class="hint" id="kb-pw-hint"></small>
+                  </label>
+
+                  <label class="field">
+                    <span>Liga-ID</span>
+                    <input
+                      type="text"
+                      name="kickbase_league_id"
+                      id="set-kb-league-id"
+                      class="input"
+                      placeholder="Wird über Login-Test automatisch geladen"
+                    />
+                  </label>
+
+                  <label class="field">
+                    <span>Liga-Name</span>
+                    <input
+                      type="text"
+                      name="kickbase_league_name"
+                      id="set-kb-league-name"
+                      class="input"
+                      placeholder="Meine Bundesliga-Liga"
+                    />
+                  </label>
+                </div>
+
+                <div class="action-row">
+                  <button type="button" class="btn btn-secondary" id="btn-test-kb">
+                    Kickbase-Login testen &amp; Ligen laden
+                  </button>
+                </div>
+                <div id="kb-leagues-picker" class="league-picker" hidden></div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <div>
+                    <h2>Telegram-Alerts</h2>
+                    <p class="muted">Sofortige Push-Benachrichtigungen bei Kaufchancen &amp; Deadlines</p>
+                  </div>
+                </div>
+
+                <label class="toggle-field">
+                  <input type="checkbox" name="telegram_enabled" id="set-tg-enabled" />
+                  <span>Telegram-Benachrichtigungen aktivieren</span>
+                </label>
+
+                <div class="form-grid">
+                  <label class="field">
+                    <span>Telegram Bot-Token (von @BotFather)</span>
+                    <input
+                      type="password"
+                      name="telegram_bot_token"
+                      id="set-tg-token"
+                      class="input"
+                      placeholder="123456789:AAH..."
+                    />
+                    <small class="hint" id="tg-token-hint"></small>
+                  </label>
+
+                  <label class="field">
+                    <span>Telegram Chat-ID</span>
+                    <input
+                      type="text"
+                      name="telegram_chat_id"
+                      id="set-tg-chat"
+                      class="input"
+                      placeholder="z. B. 987654321"
+                    />
+                  </label>
+                </div>
+
+                <label class="toggle-field">
+                  <input type="checkbox" name="telegram_dry_run" id="set-tg-dryrun" />
+                  <span>Dry-Run (Alerts nur loggen, nicht versenden)</span>
+                </label>
+
+                <div class="divider"></div>
+                <h3 class="subhead">Liga-Regeln (Schatten-Ledger)</h3>
+
+                <div class="form-grid three-col">
+                  <label class="field">
+                    <span>Startbudget (EUR)</span>
+                    <input
+                      type="number"
+                      name="starting_budget"
+                      id="set-start-budget"
+                      step="1000000"
+                      class="input"
+                    />
+                  </label>
+                  <label class="field">
+                    <span>Punkteprämie (EUR/Pkt)</span>
+                    <input
+                      type="number"
+                      name="points_reward_per_point"
+                      id="set-pts-reward"
+                      step="100"
+                      class="input"
+                    />
+                  </label>
+                  <label class="field">
+                    <span>Max. Dispo-Quote</span>
+                    <input
+                      type="number"
+                      name="max_debt_ratio"
+                      id="set-debt-ratio"
+                      step="0.01"
+                      min="0"
+                      max="1"
+                      class="input"
+                    />
+                  </label>
+                </div>
+
+                <div class="action-row">
+                  <button type="button" class="btn btn-secondary" id="btn-test-tg-settings">
+                    Test-Nachricht senden
+                  </button>
+                  <button type="submit" class="btn btn-primary" id="btn-save-settings">
+                    Speichern &amp; jetzt ausführen
+                  </button>
+                </div>
+              </div>
+            </form>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+    <script src="./web/app.js"></script>
+  </body>
+</html>
