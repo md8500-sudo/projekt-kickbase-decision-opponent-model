@@ -1,65 +1,90 @@
 # Kickbase Decision & Opponent-Modeling Bot
 
 Decision-Support- und Gegner-Analyse-Bot für das Bundesliga-Managerspiel **Kickbase**.
-Der Bot führt **keine automatischen Trades** aus, sondern pflegt ein Schatten-Kontostands-Ledger (`cash_low`, `cash_mid`, `cash_high`) sowie datengetriebene Bieter-Profile für alle Manager einer Liga.
+Der Bot führt **keine automatischen Trades** aus, sondern kombiniert Markt-Snapshots, Multi-Faktor-Spieler-Scoring, ein Schatten-Kontostands-Ledger (`cash_low`, `cash_mid`, `cash_high`), Bieter-Profile, Konkurrenzgebot-Simulation, Kader-Optimierung und Alerting.
 
-## Meilenstein 1 (aktueller Umfang)
+## Implementierte Meilensteine
 
-- **Repository-Struktur & Konfiguration** (`src/config.py`, `pyproject.toml`)
-- **Relationales SQLite-Schema & DB-Helper** (`src/db/schema.sql`, `src/db/database.py`)
-- **Gegner-Ledger & Bieter-Profiling** (`src/ledger/`):
-  - `models.py`: Typisierte Dataclasses für `ManagerState`, `TransferEvent`, `MatchdayReward`, `BidderProfile`
-  - `cash_ledger.py`: Intervall-Fortschreibung (`cash_low`, `cash_mid`, `cash_high`), Kickbase-Verkaufs-Varianz, Drift-Korrektur (Anpfiff-Anker & Solvenz-Anker) sowie manuelles Anchoring
-  - `bidder_profiler.py`: Kennzahlen `avg_overpay_pct`, `std_overpay_pct`, `max_bid_ratio`, `pos_bias` und `deadline_panic_factor`
-- **Deterministische Test-Fixtures & Unit-Tests** (`tests/fixtures/sample_league.py`, `tests/test_ledger.py`)
-
-> Hinweis: Live-API-Clients (`src/ingest/`), ILP-Optimierung (`src/optimizer/`) und Telegram-/Alert-Integration (`src/alerts/`) sind bewusst erst für spätere Meilensteine vorgesehen und liegen aktuell als Platzhalter vor.
+- **Meilenstein 1 — Repo, SQLite-Schema & Gegner-Ledger** (`src/config.py`, `src/db/`, `src/ledger/`):
+  - Konfigurierbare `LeagueConfig` (Startbudget, Punkteprämie, Platzierungsboni, Kickbase-Verkaufs-Varianz, Dispo-Limit)
+  - Relationales SQLite-Schema inkl. Foreign-Key- & `CHECK`-Constraints sowie Persistenz-Helper
+  - Schatten-Kontostands-Intervall (`cash_low`, `cash_mid`, `cash_high`) mit Anpfiff- und Solvenz-Drift-Korrektur
+  - Bieter-Profiling (`avg_overpay_pct`, `std_overpay_pct`, `max_bid_ratio`, `pos_bias`, `deadline_panic_factor`)
+- **Meilenstein 2 — Ingestion, Markt-Snapshots & Spieler-Scoring** (`src/ingest/`):
+  - Read-Only-Provider (`JsonSnapshotProvider`, `ReadOnlyHttpSnapshotProvider`, `KickbaseDataProvider`-Protocol)
+  - Multi-Faktor-`PlayerScorer` (Form, Saisonschnitt, Startelf-Wahrscheinlichkeit, Verletzungsstatus, Fixture-Difficulty, Marktwert-Trend, Fair-Value-Schätzung)
+- **Meilenstein 3 — Gebots-Simulation & Kader-Optimierer** (`src/optimizer/`):
+  - `OpponentBidEstimator`: Simuliert Konkurrenzgebote aus Schatten-Budget, `BidderProfile` und Positionsbedarf (`recommended_bid_safe`, `recommended_bid_aggressive`, `win_probability_at_safe`)
+  - `SquadOptimizer`: Exakter diskreter Formations- und Kauf-/Verkaufs-Optimierer für alle legalen Kickbase-Formationen (`3-4-3` bis `5-4-1`) inkl. automatischer Minus-Auflösung vor Anpfiff
+- **Meilenstein 4 — Alert-Engine & Benachrichtigung** (`src/alerts/`):
+  - `AlertDetector`: Deduplizierte Alerts für `DEADLINE_OPPORTUNITY`, `VALUE_TARGET`, `RIVAL_LOW_CASH`, `SQUAD_UPGRADE` und `NEGATIVE_CASH_WARNING`
+  - `ConsoleNotifier`, Markdown-Digest und `TelegramNotifier` (inkl. `dry_run`-Modus)
+- **Meilenstein 5 — End-to-End-Pipeline & CLI** (`src/pipeline.py`, `src/cli.py`):
+  - `DecisionBotPipeline` orchestriert alle Module inkl. SQLite-Persistenz und Alert-Deduplizierung
+  - CLI für Demo-Lauf (`python3 -m src.cli demo`) und JSON-Snapshot-Analyse (`python3 -m src.cli analyze`)
 
 ## Projektstruktur
 
 ```text
 .
 ├── docs/
-│   └── spec.md                 # Annahmen, Mathematik & Drift-Korrektur-Logik
+│   └── spec.md                    # Spezifikation (Ledger, Scoring, Optimizer, Alerts)
 ├── src/
 │   ├── __init__.py
-│   ├── config.py               # LeagueConfig (Startbudget, Prämien, Toleranzen)
+│   ├── config.py                  # LeagueConfig
+│   ├── pipeline.py                # End-to-End DecisionBotPipeline
+│   ├── cli.py                     # CLI (demo & analyze)
 │   ├── db/
 │   │   ├── __init__.py
-│   │   ├── schema.sql          # SQLite-Schema
-│   │   └── database.py         # Verbindungs-Helper, Init- & Persistenzfunktionen
+│   │   ├── schema.sql             # SQLite-Schema
+│   │   └── database.py            # DB-Helper & Persistenz
 │   ├── ledger/
 │   │   ├── __init__.py
-│   │   ├── models.py           # ManagerState, TransferEvent, MatchdayReward, BidderProfile
-│   │   ├── cash_ledger.py      # Cash-Fortschreibung + Drift-Korrektur
-│   │   └── bidder_profiler.py  # Bieter-Profil-Berechnung
-│   ├── ingest/                 # Platzhalter
-│   ├── optimizer/              # Platzhalter
-│   └── alerts/                 # Platzhalter
+│   │   ├── models.py              # ManagerState, TransferEvent, MatchdayReward, BidderProfile
+│   │   ├── cash_ledger.py         # Intervall-Fortschreibung + Drift-Korrektur
+│   │   └── bidder_profiler.py     # Bieter-Profil-Berechnung
+│   ├── ingest/
+│   │   ├── __init__.py
+│   │   ├── models.py              # PlayerInfo, MarketListing, PlayerScore
+│   │   ├── provider.py            # Read-Only JSON & HTTP Provider
+│   │   └── scoring.py             # Multi-Faktor PlayerScorer
+│   ├── optimizer/
+│   │   ├── __init__.py
+│   │   ├── bid_estimator.py       # Konkurrenzgebot-Simulation
+│   │   └── squad_optimizer.py     # Exakter Formations- & Transfer-Optimierer
+│   └── alerts/
+│       ├── __init__.py
+│       ├── models.py              # AlertMessage, AlertKind, AlertSeverity
+│       ├── detector.py            # Alert-Erkennung & Deduplizierung
+│       └── notifier.py            # Console, Markdown & Telegram Bot API
 ├── tests/
-│   ├── __init__.py
 │   ├── fixtures/
-│   │   └── sample_league.py    # Deterministische Liga-Testdaten
-│   └── test_ledger.py          # Unit-Tests für DB, Cash-Ledger & Profiler
+│   │   └── sample_league.py       # Deterministische Liga-Testdaten
+│   ├── test_ledger.py             # Tests Meilenstein 1
+│   ├── test_ingest_scoring.py     # Tests Meilenstein 2
+│   ├── test_optimizer.py          # Tests Meilenstein 3
+│   └── test_alerts_pipeline.py    # Tests Meilensteine 4 & 5
 ├── pyproject.toml
 └── README.md
 ```
 
-## Setup & Tests
+## Ausführung & Tests
 
-Das Projekt nutzt für die Kernlogik ausschließlich die **Python-3.11-Standardbibliothek** (`sqlite3`, `dataclasses`, `statistics`, `datetime`, `pathlib`).
+Das gesamte Projekt läuft ausschließlich mit der **Python-3.11-Standardbibliothek** (keine Pflicht-Drittpakete zur Laufzeit):
 
 ```bash
-# Entwicklungsumgebung installieren (optional, für pytest & mypy)
+# End-to-End Demo-Szenario ausführen
+python3 -m src.cli demo
+
+# Eigenen JSON-Snapshot analysieren
+python3 -m src.cli analyze --config league.json --snapshot snapshot.json --self-id mgr_me --db data/kickbase.db
+
+# Optional: Dev-Tools (pytest, mypy, ruff) installieren und prüfen
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-
-# Unit-Tests ausführen
 pytest
-
-# Statische Typprüfung ausführen
 mypy
 ```
 
-Weitere Details zu Modellannahmen und Drift-Korrekturen stehen in [docs/spec.md](docs/spec.md).
+Weitere fachliche Details stehen in [docs/spec.md](docs/spec.md).

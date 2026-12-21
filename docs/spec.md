@@ -105,3 +105,33 @@ Für jeden Manager werden aus historischen Kauf-Transfers mit bekanntem Preis (`
 5. **`deadline_panic_factor`**: Differenz zwischen durchschnittlichem Overpay kurz vor Deadline (`hours_to_deadline <= deadline_panic_threshold_hours`, Standard: `24.0 h`) und normalen Käufen (`hours_to_deadline > threshold`). Fehlt eine der beiden Gruppen, ist der Wert `0.0`.
 
 Über `BidderProfile.estimate_expected_bid(market_value, position, hours_to_deadline)` lässt sich daraus direkt ein erwartetes Konkurrenzgebot ableiten.
+
+---
+
+## 5. Spieler-Scoring (`src/ingest/scoring.py`)
+
+Jeder Spieler wird über `PlayerScorer` mehrdimensional bewertet:
+
+- **Erwartete Punkte (`expected_points`)**: gewichteter Mix aus jüngster Form (`last_5_points`, 60 %) und Saisonschnitt (`avg_points`, 40 %), multipliziert mit `starter_probability`, Verletzungs-/Sperr-Faktor (`FIT=1.0`, `QUESTIONABLE=0.65`, `INJURED/SUSPENDED=0.0`) und Fixture-Faktor (`1 + (3 - fixture_difficulty) * 0.05`).
+- **Effizienz (`value_score`)**: erwartete Punkte pro Mio. € Marktwert.
+- **Momentum (`momentum_score`)**: täglicher Marktwert-Trend (`market_value_trend`).
+- **Fair Value (`fair_value_eur`)**: gewichtete Kombination aus Punkte-Fair-Value (`expected_points * eur_per_expected_point`), aktuellem Marktwert und 5-Tage-Trend.
+
+---
+
+## 6. Konkurrenzgebot-Simulation & Kader-Optimierung (`src/optimizer/`)
+
+- **`OpponentBidEstimator`**: Berechnet pro aktivem Marktangebot für jeden zahlungsfähigen Liga-Gegner (`max_bid_capacity_high >= asking_price`) das erwartete Gebot aus `BidderProfile`, Restzeit bis Ablauf (Deadline-Panik) und Positionsbedarf (`1.05x` bei Unterbesetzung). Daraus folgen `recommended_bid_safe`, `recommended_bid_aggressive` und `win_probability_at_safe`.
+- **`SquadOptimizer`**: Bewertet alle 7 legalen Kickbase-Formationen (`3-4-3`, `3-5-2`, `4-4-2`, `4-3-3`, `4-5-1`, `5-3-2`, `5-4-1`) und bestimmt exakt die beste Kauf-/Verkaufskombination, die erwartete Startelf-Punkte maximiert und zum Anpfiff `projected_cash_after >= 0` sicherstellt.
+
+---
+
+## 7. Alert-Engine & Pipeline (`src/alerts/`, `src/pipeline.py`)
+
+`DecisionBotPipeline` verbindet alle Module Ende-zu-Ende:
+1. Snapshot einlesen & in SQLite persistieren
+2. Bieter-Profile & Schatten-Cash-Ledger berechnen (inkl. Drift-Audit-Log)
+3. Spieler scoren & Konkurrenzgebote simulieren
+4. Optimalen Transfer-/Aufstellungsplan berechnen
+5. Deduplizierte Alerts (`DEADLINE_OPPORTUNITY`, `VALUE_TARGET`, `RIVAL_LOW_CASH`, `SQUAD_UPGRADE`, `NEGATIVE_CASH_WARNING`) erkennen, in `alert_log` speichern und über Console oder Telegram (`TelegramNotifier`) versenden.
+
