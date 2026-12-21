@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from src.alerts.detector import AlertDetector
@@ -10,6 +10,8 @@ from src.alerts.models import AlertKind, AlertSeverity
 from src.alerts.notifier import TelegramNotifier, format_digest_markdown
 from src.cli import _build_demo_scenario, main as cli_main
 from src.db.database import init_db, load_alert_dedup_keys
+from src.ingest.provider import LeagueSnapshotBundle
+from src.ledger.models import Position, TransferEvent, TransferType
 from src.pipeline import DecisionBotPipeline
 
 
@@ -72,22 +74,33 @@ def test_full_pipeline_runs_end_to_end_and_deduplicates_alerts() -> None:
 
 def test_negative_cash_warning_and_digest_formatting() -> None:
     config, managers, bundle = _build_demo_scenario()
-    # Force own manager into negative balance
-    debt_managers = [
-        m if m.manager_id != "mgr_me" else type(m)(
-            manager_id=m.manager_id,
-            name=m.name,
-            initial_cash=-10_000_000,
-            initial_squad_value=m.initial_squad_value,
-            is_self=True,
-        )
-        for m in managers
-    ]
+    # Add a mid-week purchase AFTER Matchday 1 reward that pushes mgr_me into -10M debt
+    midweek_overspend = TransferEvent(
+        event_id="t_me_overspend",
+        league_id=config.league_id,
+        player_id="p_big_midweek",
+        player_position=Position.FWD,
+        transfer_type=TransferType.BUY_FROM_MARKET,
+        market_value=30_000_000,
+        price=34_180_000,
+        buyer_id="mgr_me",
+        occurred_at=bundle.captured_at - timedelta(hours=6),
+    )
+    debt_bundle = LeagueSnapshotBundle(
+        league_id=bundle.league_id,
+        captured_at=bundle.captured_at,
+        players=bundle.players,
+        market_listings=bundle.market_listings,
+        transfers=[*bundle.transfers, midweek_overspend],
+        rewards=bundle.rewards,
+        manager_rosters=bundle.manager_rosters,
+    )
 
     conn = init_db(":memory:")
     pipeline = DecisionBotPipeline(config, conn)
-    report = pipeline.run_bundle(bundle=bundle, managers=debt_managers, self_manager_id="mgr_me")
+    report = pipeline.run_bundle(bundle=debt_bundle, managers=managers, self_manager_id="mgr_me")
 
+    assert report.manager_states["mgr_me"].cash_mid == -10_000_000
     neg_alerts = [a for a in report.alerts if a.kind is AlertKind.NEGATIVE_CASH_WARNING]
     assert len(neg_alerts) == 1
     assert neg_alerts[0].severity is AlertSeverity.URGENT

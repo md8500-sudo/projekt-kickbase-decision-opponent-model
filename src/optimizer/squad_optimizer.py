@@ -196,7 +196,7 @@ class SquadOptimizer:
         for k in range(1, min(max_buys, len(buy_pool)) + 1):
             buy_combos.extend(combinations(buy_pool, k))
 
-        best_key: tuple[int, float, int, int] | None = None
+        best_key: tuple[int, float, int, float, int] | None = None
         best_result: tuple[
             LineupRecommendation,
             tuple[tuple[PlayerInfo, int, float], ...],
@@ -227,13 +227,21 @@ class SquadOptimizer:
                 # 1. Kickoff compliance (cash_after >= 0)
                 # 2. Maximize Starting XI expected points
                 # 3. Prefer fewer trades on ties
-                # 4. Prefer higher remaining cash on ties
+                # 4. Preserve stronger bench depth (total squad expected points)
+                # 5. Prefer higher remaining cash on ties
                 compliant_flag = 1 if cash_after >= 0 else 0
                 num_trades = len(buys) + len(sells)
+                total_squad_pts = sum(
+                    player_scores[p.player_id].expected_points
+                    if p.player_id in player_scores
+                    else p.avg_points
+                    for p in new_squad
+                )
                 candidate_key = (
                     compliant_flag,
                     round(lineup.expected_points, 4),
                     -num_trades,
+                    round(total_squad_pts, 4),
                     cash_after,
                 )
 
